@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#4472C4">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Sevk Okut</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#162024;color:#fff;font-family:Roboto,Segoe UI,Arial,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}
+.bar{background:#4472C4;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;letter-spacing:.4px;flex:0 0 auto}
+#cam{position:relative;flex:0 0 36vh;background:#000;overflow:hidden}
+#v{width:100%;height:100%;object-fit:cover}
+.chips{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:8px;max-height:64px;overflow:hidden}.chips b{font-size:12px;padding:3px 7px;border-radius:6px;color:#fff}.chips .ok{background:#1f7a3c}.chips .dup{background:#c77700}.chips .err{background:#a3212f}.hedef{position:absolute;inset:14% 22%;border:3px solid rgba(255,255,255,.8);border-radius:12px}
+#blok{flex:1 1 auto;margin:10px;border-radius:12px;background:#2C3A42;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;min-height:0}
+#blok.ok{background:#1f7a3c}#blok.dup{background:#c77700}#blok.err{background:#a3212f}#blok.bekle{background:#3A5064}
+#dur{font-size:7vw;font-weight:700;letter-spacing:.5px;line-height:1.1}
+#id{font-size:15vw;font-weight:700;line-height:1.1;margin-top:2px}
+#mal{font-size:6.2vw;font-weight:700;margin-top:6px}
+#alt{font-size:4.2vw;margin-top:4px;opacity:.95}
+#msg{font-size:3.4vw;margin-top:8px;opacity:.9;line-height:1.3}
+.alt2{flex:0 0 auto;padding:0 12px 8px}
+.pb{height:10px;background:#2C3A42;border-radius:5px;overflow:hidden}
+.pb i{display:block;height:10px;background:#7ad59a;width:0}
+.row{display:flex;justify-content:space-between;font-size:13px;color:#C4D0DE;margin:5px 0 6px}
+.el{display:flex;gap:8px}
+.el input{flex:1;padding:10px;border-radius:8px;border:1px solid #2F4770;background:#222F34;color:#fff;font-size:16px;min-width:0}
+.el button{padding:10px 14px;border:0;border-radius:8px;background:#4472C4;color:#fff;font-weight:700;font-size:14px}
+.el button.g{background:#2C3A42;font-weight:400;font-size:12px}
+</style>
+</head>
+<body>
+<div class="bar"><span>SEVK OKUT</span><span id="say">-</span></div>
+<div id="cam"><video id="v" playsinline muted></video></div>
+<div id="blok"><div id="dur">Kamera başlatılıyor...</div><div id="id"></div><div id="mal"></div><div id="alt"></div><div id="msg"></div><div class="chips" id="chips"></div></div>
+<div class="alt2">
+<div class="pb"><i id="pi"></i></div>
+<div class="row"><span id="log">-</span><span id="kuy"></span></div>
+<div class="el"><input id="el" placeholder="Elle palet no (BK026)" autocapitalize="characters"><button id="gnd">GÖNDER</button><button class="g" id="sfr">Sıfırla</button></div>
+</div>
+<script>
+// ===== AYARLAR =====
+var FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSfkN4vBnriH6KbeGU78Bn5icBvWhbq7zf66u4C-KOdgLJ2Lbw/formResponse";
+var ENTRY="entry.1318274829";
+var SHEET_ID="1ZKhCGBEFPn1psWDsPeI7HUWH_Kqq18spSMWQTYAs7-Y";
+var BEKLE_SN=14;   // PC yaniti icin en fazla bekleme
+// ===================
+var $=function(i){return document.getElementById(i)};
+var aud=null,son="",sonT=0,aktif=null;
+var kuyruk=[];try{kuyruk=JSON.parse(localStorage.getItem("kuyruk")||"[]")}catch(e){}
+var yerel={};try{yerel=JSON.parse(localStorage.getItem("yerel")||"{}")}catch(e){}
+function kaydetYerel(){var t=Date.now();for(var k in yerel){if(t-yerel[k]>48*3600*1000)delete yerel[k]}try{localStorage.setItem("yerel",JSON.stringify(yerel))}catch(e){}}
+function bip(t){try{aud=aud||new (window.AudioContext||window.webkitAudioContext)();var o=aud.createOscillator(),g=aud.createGain();o.connect(g);g.connect(aud.destination);o.frequency.value=t==="ok"?880:(t==="dup"?520:260);g.gain.value=.25;o.start();o.stop(aud.currentTime+(t==="ok"?.12:.45))}catch(e){}
+ try{navigator.vibrate&&navigator.vibrate(t==="ok"?60:[150,70,150])}catch(e){}}
+function goster(c,dur,id,mal,alt,msg){$("blok").className=c||"";$("dur").textContent=dur||"";$("id").textContent=id||"";$("mal").textContent=mal||"";$("alt").textContent=alt||"";$("msg").textContent=msg||""}
+function ilerle(ok,top){if(top>0){$("pi").style.width=Math.round(100*ok/top)+"%";$("say").textContent=ok+" / "+top}}
+function idCoz(t){t=(t||"").trim();var q=t.indexOf("formResponse?");if(q>=0){t=t.substring(q);var e=t.indexOf("=");if(e>=0)t=t.substring(e+1);var a=t.indexOf("&");if(a>=0)t=t.substring(0,a)}
+ q=t.indexOf("/o?");if(q>=0)t=t.substring(q+3);
+ var m=/^BK\s?(\d{1,9})\b/i.exec(t);if(m)return "BK"+(m[1].length<3?("000"+m[1]).slice(-3):m[1]);
+ if(/^\d{1,9}$/.test(t))return "BK"+(t.length<3?("000"+t).slice(-3):t);
+ return ""}
+var kuy2=[],chipler={};
+function chipEkle(id,d){chipler[id]=d===0?"ok":(d===1?"dup":"err");var h="",k=Object.keys(chipler).slice(-12);for(var i=0;i<k.length;i++)h+="<b class='"+chipler[k[i]]+"'>"+k[i]+"</b>";$("chips").innerHTML=h}
+var gorulen={};
+function topluAl(liste){var t=Date.now(),yeni=0;
+ for(var i=0;i<liste.length;i++){var id=idCoz(liste[i].rawValue);if(!id)continue;
+  if(gorulen[id]&&t-gorulen[id]<8000)continue;
+  if(kuy2.indexOf(id)>=0||(aktif&&aktif.id===id))continue;
+  gorulen[id]=t;kuy2.push(id);yeni++}
+ if(yeni&&liste.length>1)$("msg").textContent="Karede "+liste.length+" QR bulundu"}
+function kuyrukIsle(){if(aktif||!kuy2.length)return;isle(kuy2.shift())}
+setInterval(kuyrukIsle,200);
+function nonceUret(){return Math.random().toString(36).substring(2,6).toUpperCase()}
+function gonder(metin){var b=new URLSearchParams();b.append(ENTRY,metin);
+ return fetch(FORM_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:b.toString()})}
+function kuyrukYaz(){try{localStorage.setItem("kuyruk",JSON.stringify(kuyruk))}catch(e){}$("kuy").textContent=kuyruk.length?("bekleyen: "+kuyruk.length):""}
+function kuyrukBosalt(){if(!kuyruk.length)return;var m=kuyruk[0];gonder(m).then(function(){kuyruk.shift();kuyrukYaz();kuyrukBosalt()}).catch(function(){})}
+// PC yaniti: Excel, "SONUC|id|nonce|durum|okunan|toplam|musteri|malzeme|adet|palet|mesaj" satirini forma geri yazar
+function sonucSor(id,nonce,deneme){
+ if(!aktif||aktif.nonce!==nonce)return;
+ var sorgu="select B where B starts with 'SONUC|"+id+"|"+nonce+"|' limit 1";
+ var u="https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:csv&tq="+encodeURIComponent(sorgu)+"&_="+Date.now();
+ fetch(u,{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
+  var satirlar=t.replace(/\r/g,"").split("\n"),ln=null;
+  for(var i=0;i<satirlar.length;i++){var x=satirlar[i].replace(/^"|"$/g,"").replace(/""/g,'"');if(x.indexOf("SONUC|")===0){ln=x;break}}
+  if(ln){goster_sonuc(id,ln);return}
+  tekrar(id,nonce,deneme);
+ }).catch(function(){tekrar(id,nonce,deneme)});
+}
+function tekrar(id,nonce,deneme){
+ if(!aktif||aktif.nonce!==nonce)return;
+ if(deneme>=BEKLE_SN){aktif=null;goster("bekle","PC YANIT VERMEDİ",id,"","Excel kaydetmemiş olabilir","Excel'de Sevk Okut penceresi açık olmalı. Aynı QR'ı tekrar okutun.");bip("err");return}
+ setTimeout(function(){sonucSor(id,nonce,deneme+1)},1000);
+}
+function goster_sonuc(id,ln){
+ var p=ln.split("|"); // 0 SONUC,1 id,2 nonce,3 durum,4 ok,5 top,6 musteri,7 malzeme,8 adet,9 palet,10.. mesaj
+ var d=parseInt(p[3],10),ok=parseInt(p[4],10)||0,top=parseInt(p[5],10)||0;
+ var msg=p.slice(10).join("|"),mus=p[6]||"",mal=p[7]||"",adet=p[8]||"",pal=p[9]||"";
+ var alt=[mus,adet?(adet+" adet"):"",pal?("palet "+pal):""].filter(Boolean).join("  ·  ");
+ ilerle(ok,top);chipEkle(id,d);
+ if(d===0){yerel[id]=Date.now();kaydetYerel();goster("ok","TAMAM",id,mal,alt,"");bip("ok")}
+ else if(d===1){yerel[id]=Date.now();kaydetYerel();goster("dup","ZATEN OKUTULDU",id,mal,alt,msg);bip("dup")}
+ else if(d===2){goster("err","SİPARİŞ DIŞI",id,mal,alt,msg);bip("err")}
+ else{goster("err","GEÇERSİZ",id,"","",msg);bip("err")}
+ aktif=null;
+}
+function isle(ham){
+ var id=idCoz(ham);
+ if(!id){var n=Date.now();if(ham===son&&n-sonT<3000)return;son=ham;sonT=n;goster("err","GEÇERSİZ","","","","Bu bir Balkan Kalıp palet etiketi değil.");bip("err");return}
+ var n2=Date.now();if(id===son&&n2-sonT<3000)return;son=id;sonT=n2;
+ // telefon yerel gecmise gore engellemez: Excel tek yetkilidir (kaydi yoksa TAMAM, varsa ZATEN OKUTULDU der)
+ var nonce=nonceUret();aktif={id:id,nonce:nonce};
+ goster("bekle","GÖNDERİLİYOR",id,"","","PC onayı bekleniyor...");
+ $("log").textContent=id+" gönderildi";
+ gonder(id+"#"+nonce).then(function(){setTimeout(function(){sonucSor(id,nonce,0)},1500)})
+ .catch(function(){kuyruk.push(id+"#"+nonce);kuyrukYaz();aktif=null;goster("dup","İNTERNET YOK",id,"","","Kuyruğa alındı, bağlantı gelince gönderilir.");bip("dup")});
+}
+$("gnd").onclick=function(){var v=$("el").value;$("el").value="";isle(v)};
+$("sfr").onclick=function(){if(confirm("Bu telefondaki okutma geçmişi silinsin mi?")){yerel={};chipler={};gorulen={};kuy2=[];$("chips").innerHTML="";kaydetYerel();goster("","Sıfırlandı","","","","")}};
+window.addEventListener("online",kuyrukBosalt);setInterval(kuyrukBosalt,15000);kuyrukYaz();
+var det=null;
+if("BarcodeDetector" in window){try{det=new BarcodeDetector({formats:["qr_code"]})}catch(e){}}
+if(!navigator.mediaDevices){goster("err","KAMERA YOK","","","","Sayfa https adresinden açılmalı.")}
+else navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280}},audio:false}).then(function(st){
+ var v=$("v");v.srcObject=st;v.play();
+ if(!det){goster("err","QR OKUNAMIYOR","","","","Bu tarayıcı QR okumayı desteklemiyor. Android Chrome kullanın veya elle girin.");return}
+ goster("","HAZIR","","","","Bir veya birden fazla paleti kameraya tutun");
+ setInterval(function(){if(v.readyState<2)return;det.detect(v).then(function(r){if(r&&r.length)topluAl(r)}).catch(function(){})},160);
+}).catch(function(){goster("err","KAMERA AÇILAMADI","","","","Kamera iznini verin.")});
+</script>
+</body>
+</html>
