@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#4472C4">
+<title>Sevkiyat Panosu Notu</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:#162024;color:#fff;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:#4472C4;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
+header b{font-size:17px;letter-spacing:.4px;display:block}
+header small{display:block;opacity:.85;font-size:12px;margin-top:3px}
+main{padding:14px 14px 40px;max-width:520px;margin:0 auto}
+label{display:block;font-size:12px;color:#B8C5D1;margin:14px 0 5px;text-transform:uppercase;letter-spacing:.4px}
+label:first-of-type{margin-top:0}
+input,textarea{width:100%;font:inherit;font-size:17px;padding:12px;border:1px solid #2F4770;border-radius:6px;background:#222F34;color:#fff}
+input::placeholder,textarea::placeholder{color:#7C8CA0}
+input:focus,textarea:focus{outline:2px solid #4472C4;outline-offset:-1px}
+textarea{min-height:110px;resize:vertical}
+.hint{font-size:12px;color:#7C8CA0;margin-top:5px}
+.gonder{width:100%;padding:15px;border:0;border-radius:8px;background:#2e9a4f;color:#fff;font:inherit;font-weight:700;font-size:17px;margin-top:22px}
+.gonder:active{background:#267f41}
+.durum{margin-top:12px;font-size:13px;color:#C9D7E8;min-height:18px}
+.toast{position:fixed;left:14px;right:14px;bottom:18px;background:#1f2b31;border:1px solid #2F4770;color:#fff;padding:12px 14px;border-radius:8px;font-size:14px;display:none;z-index:9}
+.toast.h{background:#5a1f1f;border-color:#8a2f2f}
+.not{font-size:11px;color:#5d6b78;margin-top:24px;line-height:1.5}
+.panokart{background:#222F34;border:1px solid #2F4770;border-left:5px solid #ED8B00;border-radius:6px;padding:11px 12px;margin-top:4px}
+.panokart h3{margin:0 0 6px;font-size:11px;letter-spacing:.5px;color:#ED8B00;text-transform:uppercase;display:flex;justify-content:space-between;font-weight:700}
+.panokart h3 span{color:#7C8CA0;font-weight:400;text-transform:none;letter-spacing:0}
+.panokart p{margin:0;font-size:15px;line-height:1.4;color:#fff}
+.panokart p.bos{color:#7C8CA0;font-style:italic}
+</style>
+</head>
+<body>
+<header>
+ <b>SEVKİYAT PANOSU NOTU</b>
+ <small>Balkan Kalıp · yazdığınız not Sevkiyat Panosu'nun en üstünde çıkar</small>
+</header>
+<main>
+ <label>Şu an Panoda görünen</label>
+ <div class="panokart"><h3>SEVKİYAT PANOSU<span id="panoZ"></span></h3><p class="bos" id="panoMetin">Yükleniyor…</p></div>
+
+ <label for="mus">Müşteri / konu (isteğe bağlı)</label>
+ <input id="mus" placeholder="Örn. TAKOSAN">
+
+ <label for="not">Not</label>
+ <textarea id="not" placeholder="Örn. yarın sabah erken yükleme, palet eksik kontrol..." maxlength="200"></textarea>
+
+ <label for="ad">Adınız (isteğe bağlı)</label>
+ <input id="ad" placeholder="Örn. Emre">
+
+ <button class="gonder" id="gon">PANOYA GÖNDER</button>
+ <div class="durum" id="durum">Balkan Kalıp · Sakarya</div>
+ <div class="not">Not, Panoda en fazla 20 saat görünür kalır; daha erken kaldırmak isterseniz tekrar boş bir not göndermeniz yeterli olmaz, bilgisayardan Sevkiyat Panosu'nu yenileyin; yeni bir not girilmeden eski not 20 saat sonra kendiliğinden kaybolur.</div>
+</main>
+<div class="toast" id="ts"></div>
+<script>
+var FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSfkN4vBnriH6KbeGU78Bn5icBvWhbq7zf66u4C-KOdgLJ2Lbw/formResponse";
+var ENTRY="entry.1318274829";
+function $(i){return document.getElementById(i)}
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function temiz(s){return String(s==null?"":s).replace(/[|\r\n"]/g," ").replace(/,/g,".").trim().substring(0,120)}
+function toast(m,h){var t=$("ts");t.textContent=m;t.className="toast"+(h?" h":"");t.style.display="block";setTimeout(function(){t.style.display="none"},2600)}
+
+var kuyruk=[];try{kuyruk=JSON.parse(ls("notkuyruk")||"[]")}catch(e){}
+function kuyrukKaydet(){ls("notkuyruk",JSON.stringify(kuyruk))}
+function postMsg(m){var b=new URLSearchParams();b.append(ENTRY,m);return fetch(FORM_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:b.toString()})}
+function bosalt(){
+ if(!kuyruk.length){$("durum").textContent="Balkan Kalıp · Sakarya";return}
+ $("durum").textContent="Gönderiliyor… ("+kuyruk.length+" kayıt kaldı)";
+ postMsg(kuyruk[0]).then(function(){kuyruk.shift();kuyrukKaydet();bosalt()}).catch(function(){$("durum").textContent="İnternet yok — "+kuyruk.length+" not bekliyor, bağlantı gelince kendiliğinden gider";setTimeout(bosalt,8000)});
+}
+
+$("ad").value=ls("notad")||"";
+$("ad").addEventListener("input",function(){ls("notad",$("ad").value)});
+
+var SHEET_ID="1ZKhCGBEFPn1psWDsPeI7HUWH_Kqq18spSMWQTYAs7-Y";
+function dkFarki(t){var d=Math.round((Date.now()-t)/60000);if(d<1)return"az önce";if(d<60)return d+" dk önce";var s=Math.round(d/60);return s+" sa önce"}
+function panoYukle(){
+ var sorgu="select B where B starts with 'PANOGOSTER|' order by A desc limit 1";
+ var u="https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:csv&tq="+encodeURIComponent(sorgu)+"&_="+Date.now();
+ fetch(u,{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
+  var satirlar=t.replace(/\r/g,"").split("\n"),ln=null;
+  for(var i=0;i<satirlar.length;i++){var x=satirlar[i].replace(/^"|"$/g,"").replace(/""/g,'"');if(x.indexOf("PANOGOSTER|")===0){ln=x;break}}
+  if(!ln){$("panoMetin").textContent="Pano henüz bir not yayınlamadı.";$("panoMetin").className="bos";$("panoZ").textContent="";return}
+  var p=ln.split("|"); // 0 PANOGOSTER, 1 zaman(yyyymmddhhnnss), 2.. metin
+  var zMetin=p[1]||"",metin=p.slice(2).join("|");
+  var zEpoch=0;
+  if(/^\d{14}$/.test(zMetin)){
+   zEpoch=Date.UTC(+zMetin.substr(0,4),+zMetin.substr(4,2)-1,+zMetin.substr(6,2),+zMetin.substr(8,2)-3,+zMetin.substr(10,2),+zMetin.substr(12,2));
+  }
+  if(!metin){$("panoMetin").textContent="Şu an Panoda not yok.";$("panoMetin").className="bos";$("panoZ").textContent=zEpoch?dkFarki(zEpoch):"";return}
+  $("panoMetin").textContent=metin;$("panoMetin").className="";$("panoZ").textContent=zEpoch?dkFarki(zEpoch):"";
+ }).catch(function(){});
+}
+panoYukle();setInterval(panoYukle,20000);
+
+$("gon").onclick=function(){
+ var notMetni=temiz($("not").value);
+ if(!notMetni){toast("Önce bir not yazın",true);return}
+ var mus=temiz($("mus").value);
+ var ad=temiz($("ad").value);
+ var msg="PANONOT|"+Date.now()+"|"+mus+"|"+notMetni+"|"+ad;
+ kuyruk.push(msg);kuyrukKaydet();
+ $("not").value="";
+ toast("Gönderildi · Panoda birazdan görünür");
+ bosalt();
+};
+
+bosalt();
+</script>
+</body>
+</html>
