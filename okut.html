@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#4472C4">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Sevk Okut</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#162024;color:#fff;font-family:Segoe UI,Roboto,Arial,sans-serif}
+.bar{background:#4472C4;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+.bar b{font-size:17px;letter-spacing:.5px}.bar span{font-size:12px;opacity:.85}
+#cam{position:relative;width:100%;height:62vh;background:#000;overflow:hidden}
+#v{width:100%;height:100%;object-fit:cover}
+.hedef{position:absolute;inset:6% 4%;border:3px solid rgba(255,255,255,.75);border-radius:14px}
+#zm{position:absolute;right:8px;top:8px;display:flex;gap:6px}#zm button{background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:16px;padding:6px 11px;font-weight:700;font-size:13px}#zm button.on{background:#4472C4;border-color:#4472C4}
+#sonuc{margin:10px 12px;padding:12px 14px;border-radius:10px;background:#2C3A42;text-align:center;font-weight:700;font-size:20px;min-height:58px;display:flex;align-items:center;justify-content:center}
+#sonuc.ok{background:#1f7a3c}#sonuc.tekrar{background:#c77700}#sonuc.hata{background:#a3212f}
+#log{margin:0 12px;font-size:13px;line-height:1.7;color:#C4D0DE;max-height:16vh;overflow:auto}
+.alt{display:flex;gap:8px;margin:10px 12px}
+.alt input{flex:1;padding:12px;border-radius:8px;border:1px solid #2F4770;background:#222F34;color:#fff;font-size:16px}
+.alt button{padding:12px 16px;border:0;border-radius:8px;background:#4472C4;color:#fff;font-weight:700;font-size:15px}
+#durum{margin:0 12px 6px;font-size:12px;color:#9AADC0}
+#bk{position:absolute;left:8px;right:8px;bottom:8px;font-size:12px;color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:4px 8px;display:none}
+</style>
+</head>
+<body>
+<div class="bar"><b>SEVK OKUT</b><span>BALKAN KALIP · v2 QR + barkod</span></div>
+<div id="cam"><video id="v" playsinline muted></video><div class="hedef"></div><div id="zm"></div><div id="bk"></div></div>
+<div id="sonuc">Kamera başlatılıyor...</div>
+<div id="durum"></div>
+<div id="log"></div>
+<div class="alt"><input id="el" placeholder="Elle palet no (BK026) ya da koli barkodu" autocapitalize="characters"><button id="gnd">GÖNDER</button></div>
+<script>
+// ===== AYARLAR (kendi formunuza göre) =====
+var FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfkN4vBnriH6KbeGU78Bn5icBvWhbq7zf66u4C-KOdgLJ2Lbw/formResponse";
+var ENTRY    = "entry.1318274829";
+// ==========================================
+var $=function(i){return document.getElementById(i)};
+var son="",sonT=0,kuyruk=[],aud=null;
+try{kuyruk=JSON.parse(localStorage.getItem("kuyruk")||"[]")}catch(e){}
+function bip(ok){try{aud=aud||new (window.AudioContext||window.webkitAudioContext)();var o=aud.createOscillator(),g=aud.createGain();o.connect(g);g.connect(aud.destination);o.frequency.value=ok?880:300;g.gain.value=.2;o.start();o.stop(aud.currentTime+(ok?.12:.4))}catch(e){}
+ try{navigator.vibrate&&navigator.vibrate(ok?60:[120,60,120])}catch(e){}}
+function goster(m,c){var s=$("sonuc");s.className=c||"";s.textContent=m}
+function logYaz(t){var d=document.createElement("div");d.textContent=new Date().toLocaleTimeString("tr-TR")+"  "+t;var l=$("log");l.insertBefore(d,l.firstChild);while(l.childNodes.length>30)l.removeChild(l.lastChild)}
+function idCoz(t){t=(t||"").trim();var q=t.indexOf("formResponse?");if(q>=0){t=t.substring(q);var e=t.indexOf("=");if(e>=0)t=t.substring(e+1);var a=t.indexOf("&");if(a>=0)t=t.substring(0,a)}
+ q=t.indexOf("/o?");if(q>=0)t=t.substring(q+3);return decodeURIComponent(t).trim()}
+function durumYaz(){$("durum").textContent=kuyruk.length?("Gönderilmeyi bekleyen: "+kuyruk.length+" (internet gelince otomatik gider)"):"Bağlantı hazır"}
+function gonder(id){
+ var b=new URLSearchParams();b.append(ENTRY,id);
+ return fetch(FORM_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:b.toString()});
+}
+function kuyrukBosalt(){if(!kuyruk.length)return;var id=kuyruk[0];gonder(id).then(function(){kuyruk.shift();localStorage.setItem("kuyruk",JSON.stringify(kuyruk));durumYaz();kuyrukBosalt()}).catch(function(){})}
+function isle(ham){
+ var id=idCoz(ham);if(!id)return;
+ var n=Date.now();if(id===son&&n-sonT<4000)return;son=id;sonT=n;
+ gonder(id).then(function(){goster("GÖNDERİLDİ  "+id,"ok");bip(true);logYaz("✓ "+id)})
+ .catch(function(){kuyruk.push(id);localStorage.setItem("kuyruk",JSON.stringify(kuyruk));goster("İNTERNET YOK - kuyruğa alındı  "+id,"tekrar");bip(false);logYaz("… "+id+" (kuyruk)");durumYaz()});
+}
+$("gnd").onclick=function(){var v=$("el").value;$("el").value="";isle(v)};
+window.addEventListener("online",kuyrukBosalt);setInterval(kuyrukBosalt,15000);durumYaz();
+// kamera + QR
+var det=null,CIZGI=["code_128","code_39","code_93","codabar","ean_13","ean_8","itf","upc_a","upc_e","data_matrix","pdf417"];
+// QR + koli etiketlerindeki cizgili barkodlar (Odette / VDA). Tarayicinin destekledigi bicimler secilir.
+function detKur(f){try{det=new BarcodeDetector({formats:f})}catch(e){try{det=new BarcodeDetector({formats:["qr_code"]})}catch(e2){}}}
+if("BarcodeDetector" in window){if(BarcodeDetector.getSupportedFormats){BarcodeDetector.getSupportedFormats().then(function(s){detKur(["qr_code"].concat(CIZGI.filter(function(x){return s.indexOf(x)>=0})))}).catch(function(){detKur(["qr_code"])})}else detKur(["qr_code"].concat(CIZGI))}
+// koli etiketi: ayni anda gorunen butun cizgili barkodlar 1,2 sn toplanir, tek satir olarak gider: ETK|deger1|deger2|...
+var etk=null,etkT=0,etkSon="",etkSonT=0;
+function etkEkle(degerler){var n=Date.now();if(!etk){etk={};etkT=n;setTimeout(etkBitir,1200)}degerler.forEach(function(v){v=(v||"").trim();if(v)etk[v]=1});
+ var L=Object.keys(etk);$("bk").style.display="block";$("bk").textContent="Okunan barkod: "+L.length+"  ("+L.join(" · ")+")"}
+function etkBitir(){var L=Object.keys(etk||{});etk=null;setTimeout(function(){$("bk").style.display="none"},2500);if(!L.length)return;
+ var s=L.length===1?L[0]:"ETK|"+L.join("|");var k=L.slice().sort().join("|"),n=Date.now();if(k===etkSon&&n-etkSonT<6000)return;etkSon=k;etkSonT=n;son="";isle(s)}
+navigator.mediaDevices&&navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080},focusMode:"continuous"},audio:false}).then(function(st){
+ var v=$("v");v.srcObject=st;v.play();
+ // yakinlastirma: telefon destekliyorsa 1x / 2x / 3x dugmeleri (kucuk barkodlar icin)
+ try{var tr=st.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{};
+  if(cp.focusMode&&cp.focusMode.indexOf("continuous")>=0)tr.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(function(){});
+  if(cp.zoom){var zl=[1,2,3].filter(function(z){return z>=cp.zoom.min&&z<=cp.zoom.max});var zm=$("zm");
+   zl.forEach(function(z){var b=document.createElement("button");b.textContent=z+"x";b.onclick=function(){tr.applyConstraints({advanced:[{zoom:z}]}).catch(function(){});[].forEach.call(zm.children,function(c){c.className=""});b.className="on"};zm.appendChild(b)});
+   if(zm.firstChild)zm.firstChild.className="on"}}catch(e){}
+ if(!det){goster("Bu tarayıcı QR okumayı desteklemiyor. Chrome kullanın veya elle girin.","hata");return}
+ goster("Hazır - palet QR'ını ya da koli etiketini kameraya tutun");
+ setInterval(function(){if(v.readyState<2||!det)return;det.detect(v).then(function(r){if(!r||!r.length)return;
+  var qr=r.filter(function(x){return x.format==="qr_code"});if(qr.length){isle(qr[0].rawValue);return}
+  etkEkle(r.map(function(x){return x.rawValue}))}).catch(function(){})},180);
+}).catch(function(e){goster("Kamera açılamadı: izin verin ve sayfayı https adresinden açın.","hata")});
+if(!navigator.mediaDevices)goster("Kamera için sayfa https adresinden açılmalı.","hata");
+</script>
+</body>
+</html>
