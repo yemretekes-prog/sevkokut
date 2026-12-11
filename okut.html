@@ -26,7 +26,7 @@ html,body{height:100%;background:#162024;color:#fff;font-family:Segoe UI,Roboto,
 </style>
 </head>
 <body>
-<div class="bar"><b>SEVK OKUT</b><span>BALKAN KALIP · v3 QR + barkod</span></div>
+<div class="bar"><b>SEVK OKUT</b><span>BALKAN KALIP · v4 QR + barkod</span></div>
 <div id="cam"><video id="v" playsinline muted></video><div class="hedef"></div><div id="zm"></div><div id="bk"></div></div>
 <div id="sonuc">Kamera başlatılıyor...</div>
 <div id="durum"></div>
@@ -61,7 +61,7 @@ function isle(ham){
 $("gnd").onclick=function(){var v=$("el").value;$("el").value="";isle(v)};
 window.addEventListener("online",kuyrukBosalt);setInterval(kuyrukBosalt,15000);durumYaz();
 // kamera + QR
-var det=null,CIZGI=["code_128","code_39","code_93","codabar","ean_13","ean_8","itf","upc_a","upc_e","data_matrix","pdf417"];
+var det=null,CIZGI=["code_128","code_39","code_93","data_matrix","pdf417"];
 // QR + koli etiketlerindeki cizgili barkodlar (Odette / VDA). Tarayicinin destekledigi bicimler secilir.
 function detKur(f){try{det=new BarcodeDetector({formats:f})}catch(e){try{det=new BarcodeDetector({formats:["qr_code"]})}catch(e2){}}}
 if("BarcodeDetector" in window){if(BarcodeDetector.getSupportedFormats){BarcodeDetector.getSupportedFormats().then(function(s){detKur(["qr_code"].concat(CIZGI.filter(function(x){return s.indexOf(x)>=0})))}).catch(function(){detKur(["qr_code"])})}else detKur(["qr_code"].concat(CIZGI))}
