@@ -26,7 +26,7 @@ html,body{height:100%;background:#162024;color:#fff;font-family:Segoe UI,Roboto,
 </style>
 </head>
 <body>
-<div class="bar"><b>SEVK OKUT</b><span>BALKAN KALIP · v2 QR + barkod</span></div>
+<div class="bar"><b>SEVK OKUT</b><span>BALKAN KALIP · v3 QR + barkod</span></div>
 <div id="cam"><video id="v" playsinline muted></video><div class="hedef"></div><div id="zm"></div><div id="bk"></div></div>
 <div id="sonuc">Kamera başlatılıyor...</div>
 <div id="durum"></div>
@@ -67,7 +67,7 @@ function detKur(f){try{det=new BarcodeDetector({formats:f})}catch(e){try{det=new
 if("BarcodeDetector" in window){if(BarcodeDetector.getSupportedFormats){BarcodeDetector.getSupportedFormats().then(function(s){detKur(["qr_code"].concat(CIZGI.filter(function(x){return s.indexOf(x)>=0})))}).catch(function(){detKur(["qr_code"])})}else detKur(["qr_code"].concat(CIZGI))}
 // koli etiketi: ayni anda gorunen butun cizgili barkodlar 1,2 sn toplanir, tek satir olarak gider: ETK|deger1|deger2|...
 var etk=null,etkT=0,etkSon="",etkSonT=0;
-function etkEkle(degerler){var n=Date.now();if(!etk){etk={};etkT=n;setTimeout(etkBitir,1200)}degerler.forEach(function(v){v=(v||"").trim();if(v)etk[v]=1});
+function etkEkle(degerler){var n=Date.now();if(!etk){etk={};etkT=n;setTimeout(etkBitir,2000)}degerler.forEach(function(v){v=(v||"").trim();if(v)etk[v]=1});
  var L=Object.keys(etk);$("bk").style.display="block";$("bk").textContent="Okunan barkod: "+L.length+"  ("+L.join(" · ")+")"}
 function etkBitir(){var L=Object.keys(etk||{});etk=null;setTimeout(function(){$("bk").style.display="none"},2500);if(!L.length)return;
  var s=L.length===1?L[0]:"ETK|"+L.join("|");var k=L.slice().sort().join("|"),n=Date.now();if(k===etkSon&&n-etkSonT<6000)return;etkSon=k;etkSonT=n;son="";isle(s)}
