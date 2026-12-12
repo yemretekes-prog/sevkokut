@@ -22,11 +22,11 @@ html,body{height:100%;background:#162024;color:#fff;font-family:Segoe UI,Roboto,
 .alt input{flex:1;padding:12px;border-radius:8px;border:1px solid #2F4770;background:#222F34;color:#fff;font-size:16px}
 .alt button{padding:12px 16px;border:0;border-radius:8px;background:#4472C4;color:#fff;font-weight:700;font-size:15px}
 #durum{margin:0 12px 6px;font-size:12px;color:#9AADC0}
-#bk{position:absolute;left:8px;right:8px;bottom:8px;font-size:12px;color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:4px 8px;display:none}
+#bk{position:absolute;left:8px;right:8px;bottom:8px;font-size:14px;color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:4px 8px;display:none}
 </style>
 </head>
 <body>
-<div class="bar"><b>SEVK OKUT</b><span>BALKAN KALIP · v4 QR + barkod</span></div>
+<div class="bar"><b>SEVK OKUT</b><span>BALKAN KALIP · v5 QR + etiket</span></div>
 <div id="cam"><video id="v" playsinline muted></video><div class="hedef"></div><div id="zm"></div><div id="bk"></div></div>
 <div id="sonuc">Kamera başlatılıyor...</div>
 <div id="durum"></div>
@@ -65,12 +65,29 @@ var det=null,CIZGI=["code_128","code_39","code_93","data_matrix","pdf417"];
 // QR + koli etiketlerindeki cizgili barkodlar (Odette / VDA). Tarayicinin destekledigi bicimler secilir.
 function detKur(f){try{det=new BarcodeDetector({formats:f})}catch(e){try{det=new BarcodeDetector({formats:["qr_code"]})}catch(e2){}}}
 if("BarcodeDetector" in window){if(BarcodeDetector.getSupportedFormats){BarcodeDetector.getSupportedFormats().then(function(s){detKur(["qr_code"].concat(CIZGI.filter(function(x){return s.indexOf(x)>=0})))}).catch(function(){detKur(["qr_code"])})}else detKur(["qr_code"].concat(CIZGI))}
-// koli etiketi: ayni anda gorunen butun cizgili barkodlar 1,2 sn toplanir, tek satir olarak gider: ETK|deger1|deger2|...
-var etk=null,etkT=0,etkSon="",etkSonT=0;
-function etkEkle(degerler){var n=Date.now();if(!etk){etk={};etkT=n;setTimeout(etkBitir,2000)}degerler.forEach(function(v){v=(v||"").trim();if(v)etk[v]=1});
- var L=Object.keys(etk);$("bk").style.display="block";$("bk").textContent="Okunan barkod: "+L.length+"  ("+L.join(" · ")+")"}
-function etkBitir(){var L=Object.keys(etk||{});etk=null;setTimeout(function(){$("bk").style.display="none"},2500);if(!L.length)return;
- var s=L.length===1?L[0]:"ETK|"+L.join("|");var k=L.slice().sort().join("|"),n=Date.now();if(k===etkSon&&n-etkSonT<6000)return;etkSon=k;etkSonT=n;son="";isle(s)}
+// koli etiketi (Odette / Yazaki): PART (P) + ADET (Q) + SERI (S) uclusu tamamlanana kadar okunanlar BIRIKTIRILIR.
+// Uclu tamamlaninca hemen gider. Seri bulunamazsa 8 sn boyunca aranir (kamerayi seri barkoduna yaklastirin), sonra eldeki gider.
+var etk=null,etkT=0,etkSon="",etkSonT=0,etkZam=null;
+function sinif(v){v=v.trim();var u=v.toUpperCase();
+ if(/^P[A-Z0-9][A-Z0-9\-\.\/ ]{3,}$/.test(u))return"P";if(/^Q\d{1,6}$/.test(u))return"Q";if(/^(1S|3S|4S|5S|S)\d{5,14}$/.test(u))return"S";
+ if(/^V\d{2,10}$/.test(u))return"V";if(/^N\d{5,12}$/.test(u))return"N";if(/^H.+/.test(u)&&u.indexOf("/")>=0)return"H";
+ if(/^\d{4}-\d{4}-\d{2}$/.test(u))return"P";if(/^0\d{7,11}$/.test(u))return"S";return"";}
+function etkDurum(){var L=Object.keys(etk||{}),h={};L.forEach(function(v){var c=sinif(v);if(c&&!h[c])h[c]=v});var kisa=L.filter(function(v){return/^\d{1,5}$/.test(v.trim())}).length;return{L:L,h:h,tam:!!(h.P&&h.S&&(h.Q||kisa>=2)),odette:!!(h.P||h.Q||h.S||h.V||h.N)}}
+function etkGoster(){var d=etkDurum(),bk=$("bk");bk.style.display="block";
+ if(d.odette){var f=function(k,a){return(d.h[k]?"✓ ":"… ")+a+(d.h[k]?" "+d.h[k].replace(/^(1S|3S|4S|5S|[PQS])/,""):"")};
+  bk.innerHTML="<b>"+f("P","PART")+"</b> &nbsp;|&nbsp; <b>"+f("Q","ADET")+"</b> &nbsp;|&nbsp; <b style='color:"+(d.h.S?"#7fe39a":"#ffd27a")+"'>"+f("S","SERİ")+"</b>";
+  if(!d.h.S&&Date.now()-etkT>1500)goster("SERİ NO aranıyor - kamerayı seri barkoduna yaklaştırın","tekrar")}
+ else bk.textContent="Okunan barkod: "+d.L.length+"  ("+d.L.join(" · ")+")"}
+function etkEkle(degerler){var n=Date.now();if(!etk){etk={};etkT=n;clearTimeout(etkZam);etkZam=setTimeout(etkBitir,2000)}
+ degerler.forEach(function(v){v=(v||"").trim();if(v)etk[v]=1});
+ var d=etkDurum();etkGoster();
+ if(d.tam){clearTimeout(etkZam);etkBitir();return}
+ // Odette etiketi ama uclu eksik: 8 sn'ye kadar beklemeye devam
+ if(d.odette){clearTimeout(etkZam);etkZam=setTimeout(etkBitir,Math.max(400,8000-(n-etkT)))}}
+function etkBitir(){var d=etkDurum(),L=d.L;etk=null;clearTimeout(etkZam);setTimeout(function(){$("bk").style.display="none"},2500);if(!L.length)return;
+ if(d.odette&&!d.tam)logYaz("Eksik okuma: "+(d.h.P?"":"PART ")+(d.h.Q?"":"ADET ")+(d.h.S?"":"SERİ"));
+ // Odette etiketinde sadece gerekli ucluyu (+ varsa digerlerini) gonder; tekrar korumasi seri numarasina gore
+ var s=L.length===1?L[0]:"ETK|"+L.join("|");var k=d.h.S?("S:"+d.h.S):L.slice().sort().join("|"),n=Date.now();if(k===etkSon&&n-etkSonT<6000)return;etkSon=k;etkSonT=n;son="";isle(s)}
 navigator.mediaDevices&&navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080},focusMode:"continuous"},audio:false}).then(function(st){
  var v=$("v");v.srcObject=st;v.play();
  // yakinlastirma: telefon destekliyorsa 1x / 2x / 3x dugmeleri (kucuk barkodlar icin)
@@ -78,12 +95,13 @@ navigator.mediaDevices&&navigator.mediaDevices.getUserMedia({video:{facingMode:{
   if(cp.focusMode&&cp.focusMode.indexOf("continuous")>=0)tr.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(function(){});
   if(cp.zoom){var zl=[1,2,3].filter(function(z){return z>=cp.zoom.min&&z<=cp.zoom.max});var zm=$("zm");
    zl.forEach(function(z){var b=document.createElement("button");b.textContent=z+"x";b.onclick=function(){tr.applyConstraints({advanced:[{zoom:z}]}).catch(function(){});[].forEach.call(zm.children,function(c){c.className=""});b.className="on"};zm.appendChild(b)});
-   if(zm.firstChild)zm.firstChild.className="on"}}catch(e){}
+   if(zm.firstChild)zm.firstChild.className="on"}
+  if(cp.torch){var tb=document.createElement("button"),ac=false;tb.textContent="IŞIK";tb.onclick=function(){ac=!ac;tr.applyConstraints({advanced:[{torch:ac}]}).catch(function(){});tb.className=ac?"on":""};$("zm").appendChild(tb)}}catch(e){}
  if(!det){goster("Bu tarayıcı QR okumayı desteklemiyor. Chrome kullanın veya elle girin.","hata");return}
- goster("Hazır - palet QR'ını ya da koli etiketini kameraya tutun");
+ goster("Hazır - palet QR'ı ya da koli etiketi (etiket ekranı doldursun)");
  setInterval(function(){if(v.readyState<2||!det)return;det.detect(v).then(function(r){if(!r||!r.length)return;
   var qr=r.filter(function(x){return x.format==="qr_code"});if(qr.length){isle(qr[0].rawValue);return}
-  etkEkle(r.map(function(x){return x.rawValue}))}).catch(function(){})},180);
+  etkEkle(r.map(function(x){return x.rawValue}))}).catch(function(){})},120);
 }).catch(function(e){goster("Kamera açılamadı: izin verin ve sayfayı https adresinden açın.","hata")});
 if(!navigator.mediaDevices)goster("Kamera için sayfa https adresinden açılmalı.","hata");
 </script>
