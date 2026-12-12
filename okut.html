@@ -26,7 +26,7 @@ html,body{height:100%;background:#162024;color:#fff;font-family:Segoe UI,Roboto,
 </style>
 </head>
 <body>
-<div class="bar"><b>SEVK OKUT</b><span>BALKAN KALIP · v5 QR + etiket</span></div>
+<div class="bar"><b>SEVK OKUT</b><span>BALKAN KALIP · v6 · sonuç telefonda</span></div>
 <div id="cam"><video id="v" playsinline muted></video><div class="hedef"></div><div id="zm"></div><div id="bk"></div></div>
 <div id="sonuc">Kamera başlatılıyor...</div>
 <div id="durum"></div>
@@ -38,6 +38,7 @@ var FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfkN4vBnriH6KbeGU78Bn5i
 var ENTRY    = "entry.1318274829";
 // ==========================================
 var $=function(i){return document.getElementById(i)};
+var TABLO="",TGID="";try{var up=new URLSearchParams(location.search);if(up.get("tablo")){localStorage.setItem("tablo",up.get("tablo"));localStorage.setItem("tgid",up.get("gid")||"")}TABLO=localStorage.getItem("tablo")||"";TGID=localStorage.getItem("tgid")||""}catch(e){}
 var son="",sonT=0,kuyruk=[],aud=null;
 try{kuyruk=JSON.parse(localStorage.getItem("kuyruk")||"[]")}catch(e){}
 function bip(ok){try{aud=aud||new (window.AudioContext||window.webkitAudioContext)();var o=aud.createOscillator(),g=aud.createGain();o.connect(g);g.connect(aud.destination);o.frequency.value=ok?880:300;g.gain.value=.2;o.start();o.stop(aud.currentTime+(ok?.12:.4))}catch(e){}
@@ -47,15 +48,23 @@ function logYaz(t){var d=document.createElement("div");d.textContent=new Date().
 function idCoz(t){t=(t||"").trim();var q=t.indexOf("formResponse?");if(q>=0){t=t.substring(q);var e=t.indexOf("=");if(e>=0)t=t.substring(e+1);var a=t.indexOf("&");if(a>=0)t=t.substring(0,a)}
  q=t.indexOf("/o?");if(q>=0)t=t.substring(q+3);return decodeURIComponent(t).trim()}
 function durumYaz(){$("durum").textContent=kuyruk.length?("Gönderilmeyi bekleyen: "+kuyruk.length+" (internet gelince otomatik gider)"):"Bağlantı hazır"}
-function gonder(id){
- var b=new URLSearchParams();b.append(ENTRY,id);
+function gonder(id,iz){
+ var b=new URLSearchParams();b.append(ENTRY,iz?id+"#"+iz:id);
  return fetch(FORM_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:b.toString()});
 }
+function tabloSor(iz,cb){var ad="sc"+iz+Date.now(),s=document.createElement("script"),bitti=false;
+ window[ad]=function(r){bitti=true;try{delete window[ad]}catch(e){}s.remove();var v="";try{var R=r.table.rows;for(var i=R.length-1;i>=0;i--){var x=R[i].c[0]&&R[i].c[0].v;if(x&&x.indexOf("SONUC|")===0&&x.split("|")[2]===iz){v=x;break}}}catch(e){}cb(v)};
+ s.onerror=function(){if(!bitti){bitti=true;s.remove();cb("")}};
+ s.src="https://docs.google.com/spreadsheets/d/"+TABLO+"/gviz/tq?tqx=responseHandler:"+ad+"&tq="+encodeURIComponent("select B where B contains '"+iz+"'")+(TGID?"&gid="+TGID:"")+"&t="+Date.now();document.body.appendChild(s);setTimeout(function(){if(!bitti){bitti=true;s.remove();cb("")}},6000)}
+function sonucBekle(iz,id){var t0=Date.now();(function d(){tabloSor(iz,function(v){
+ if(v){var a=v.split("|"),du=a[3],m=a.slice(10).join("|")||("durum "+du),c=du==="0"?"ok":(du==="1"||du==="4")?"tekrar":"hata";goster(m,c);bip(c==="ok");logYaz((c==="ok"?"✓ ":"✗ ")+m.slice(0,90));return}
+ if(Date.now()-t0<20000)setTimeout(d,900);else{goster("GÖNDERİLDİ (bilgisayar 20 sn içinde cevap vermedi - Sevkiyat Programı açık mı?)","tekrar")}})})()}
 function kuyrukBosalt(){if(!kuyruk.length)return;var id=kuyruk[0];gonder(id).then(function(){kuyruk.shift();localStorage.setItem("kuyruk",JSON.stringify(kuyruk));durumYaz();kuyrukBosalt()}).catch(function(){})}
 function isle(ham){
  var id=idCoz(ham);if(!id)return;
  var n=Date.now();if(id===son&&n-sonT<4000)return;son=id;sonT=n;
- gonder(id).then(function(){goster("GÖNDERİLDİ  "+id,"ok");bip(true);logYaz("✓ "+id)})
+ var iz=Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36);
+ gonder(id,iz).then(function(){if(TABLO){goster("GÖNDERİLDİ - bilgisayar kontrol ediyor...","");logYaz("→ "+id);sonucBekle(iz,id)}else{goster("GÖNDERİLDİ  "+id,"ok");bip(true);logYaz("✓ "+id)}})
  .catch(function(){kuyruk.push(id);localStorage.setItem("kuyruk",JSON.stringify(kuyruk));goster("İNTERNET YOK - kuyruğa alındı  "+id,"tekrar");bip(false);logYaz("… "+id+" (kuyruk)");durumYaz()});
 }
 $("gnd").onclick=function(){var v=$("el").value;$("el").value="";isle(v)};
