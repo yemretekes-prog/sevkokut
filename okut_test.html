@@ -81,7 +81,7 @@
 <div id="pan">
  <div class="cur"><div class="h">SON OKUNAN</div><div id="pn">—</div>
   <div class="chips"><div class="chip" id="cP">PARÇA</div><div class="chip" id="cS">SERİ</div></div><div id="ham"></div></div>
- <div id="ist"></div>
+ <div id="ist"></div><div id="pcs" style="font-size:14px;font-weight:700;min-height:18px"></div><div id="pcd" style="font-size:11.5px"></div>
  <div class="tiles"><div class="tile"><small>PALET</small><b id="pl">1</b></div>
   <div class="tile"><small>BU PALET</small><b id="pk">0</b> <span id="pkg">/ 48</span><i><u id="pkb"></u></i></div>
   <div class="tile"><small>TOPLAM</small><b id="kt">0</b></div></div>
@@ -96,6 +96,33 @@
 var $=function(i){return document.getElementById(i)};
 var v=$('v'),cv=$('cv'),cx=cv.getContext('2d',{willReadFrequently:true}),win=$('win'),log=$('log');
 var MAXK=48,ESLE_SN=6000;
+
+// ---- bilgisayara aktarim (Sevkiyat Yonetim Sistemi): Google Form -> tablo -> program (1 sn'de bir okur), cevap tablodan geri okunur ----
+var FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSfkN4vBnriH6KbeGU78Bn5icBvWhbq7zf66u4C-KOdgLJ2Lbw/formResponse",ENTRY="entry.1318274829";
+var TABLO="",TGID="";try{var up=new URLSearchParams(location.search);if(up.get('tablo')){localStorage.setItem('tablo',up.get('tablo'));localStorage.setItem('tgid',up.get('gid')||'')}TABLO=localStorage.getItem('tablo')||'1ZKhCGBEFPn1psWDsPeI7HUWH_Kqq18spSMWQTYAs7-Y';TGID=localStorage.getItem('tgid')||''}catch(e){}
+var kuyruk=[];try{kuyruk=JSON.parse(localStorage.getItem('okt_kuyruk')||'[]')}catch(e){}
+function kuyrukYaz(){try{localStorage.setItem('okt_kuyruk',JSON.stringify(kuyruk))}catch(e){}pcDurum()}
+function pcDurum(){var e=$('pcd');if(!e)return;e.innerHTML=kuyruk.length?'<span style="color:#ffd000">● '+kuyruk.length+' koli gönderilmeyi bekliyor</span>':(TABLO?'<span style="color:#5DCAA5">● Bilgisayara bağlı</span>':'<span style="color:#ffd000">● Gönderiliyor (cevap okunamıyor: tablo ayarı yok)</span>')}
+function formGonder(id,iz){var b=new URLSearchParams();b.append(ENTRY,id+'#'+iz);return fetch(FORM_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b.toString()})}
+function tabloSor(iz,cb){var ad='sc'+iz+Date.now(),sc=document.createElement('script'),bitti=false;
+ window[ad]=function(r){bitti=true;try{delete window[ad]}catch(e){}sc.remove();var v='';try{var R=r.table.rows;for(var i=R.length-1;i>=0;i--){var x=R[i].c[0]&&R[i].c[0].v;if(x&&x.indexOf('SONUC|')===0&&x.split('|')[2]===iz){v=x;break}}}catch(e){}cb(v)};
+ sc.onerror=function(){if(!bitti){bitti=true;sc.remove();cb('')}};
+ sc.src='https://docs.google.com/spreadsheets/d/'+TABLO+'/gviz/tq?tqx=responseHandler:'+ad+'&tq='+encodeURIComponent("select B where B contains '"+iz+"'")+(TGID?'&gid='+TGID:'')+'&t='+Date.now();document.body.appendChild(sc);setTimeout(function(){if(!bitti){bitti=true;sc.remove();cb('')}},5000)}
+function pcYaz(k,t,r){k.pc=t;k.pcr=r;kaydet();var e=$('pcs');if(e&&K[K.length-1]===k){e.innerHTML='<span style="color:'+r+'">BİLGİSAYAR: '+t+'</span>'}logYenile()}
+function cevapBekle(k){var t0=Date.now();(function d(){tabloSor(k.iz,function(v){
+ if(v){var a=v.split('|'),du=a[3],no=(a[9]||'').split('/')[0],m=a.slice(10).join('|');
+  if(du==='0'){pcYaz(k,'✓ PALET '+no+(/DOLDU/.test(m)?' · PALET DOLDU':''),'#5DCAA5');soyle('Palet '+no+(/DOLDU/.test(m)?', palet doldu':''))}
+  else{pcYaz(k,'✕ '+m.slice(0,140),'#ff5a5a');flas(false);tit([300,100,300]);soyle(du==='1'?'Bu koli zaten okutuldu':'Bilgisayar kabul etmedi')}
+  return}
+ if(Date.now()-t0<20000)setTimeout(d,800);else pcYaz(k,'cevap gelmedi · Sevkiyat Programı açık mı?','#ffd000')})})()}
+function pcGonder(k){var id='ETK|P'+k.p+'|S'+k.s+(k.q?'|Q'+k.q:'')+(k.n?'|N'+k.n:'');k.iz=k.iz||(Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36));
+ pcYaz(k,'gönderiliyor…','#9fb0c6');
+ formGonder(id,k.iz).then(function(){if(TABLO){pcYaz(k,'iletildi · kontrol ediliyor…','#9fb0c6');cevapBekle(k)}else pcYaz(k,'✓ gönderildi','#5DCAA5')})
+ .catch(function(){if(kuyruk.indexOf(k.s)<0)kuyruk.push(k.s);kuyrukYaz();pcYaz(k,'internet yok · kuyrukta','#ffd000')})}
+function kuyrukBosalt(){if(!kuyruk.length)return;var sr=kuyruk[0],k=K.filter(function(x){return x.s===sr})[0];if(!k){kuyruk.shift();kuyrukYaz();return kuyrukBosalt()}
+ var id='ETK|P'+k.p+'|S'+k.s+(k.q?'|Q'+k.q:'')+(k.n?'|N'+k.n:'');formGonder(id,k.iz).then(function(){kuyruk.shift();kuyrukYaz();if(TABLO)cevapBekle(k);else pcYaz(k,'✓ gönderildi','#5DCAA5');kuyrukBosalt()}).catch(function(){})}
+addEventListener('online',kuyrukBosalt);setInterval(kuyrukBosalt,10000);
+function logYenile(){log.innerHTML='';K.slice(-30).reverse().forEach(function(k,i){var d=document.createElement('div');d.innerHTML=(K.length-i)+'. <b style="color:#fff">'+k.p+'</b> · '+k.s+(k.pc?' · <span style="color:'+(k.pcr||'#9fb0c6')+'">'+k.pc+'</span>':'');log.appendChild(d)})}
 // ---- barkod siniflama (Odette / Yazaki etiketi). On harf varsa ondan, yoksa bicimden ----
 function sinif(s){var u=s.trim().toUpperCase();
  if(/^P./.test(u))return['PARÇA',u.slice(1)];if(/^Q\d+$/.test(u))return['ADET',u.slice(1)];
@@ -112,9 +139,11 @@ var RD=[],RH=new Map();try{RD=[new ZXing.Code39Reader(),new ZXing.Code128Reader(
 var mod='tam';
 function bul(){
  if(!v.videoWidth||!zx){return setTimeout(bul,200)}
- var vw=v.videoWidth,vh=v.videoHeight,sw=innerWidth,sh=innerHeight;
+ // cerceve -> video koordinati: video artik ekranin tamami degil, kendi kutusu (#cam) icinde object-fit:cover
+ var vw=v.videoWidth,vh=v.videoHeight,vr=v.getBoundingClientRect(),sw=vr.width,sh=vr.height;
  var k=Math.max(sw/vw,sh/vh),ox=(vw*k-sw)/2,oy=(vh*k-sh)/2,r=win.getBoundingClientRect();
- var x=(r.left+ox)/k,y=(r.top+oy)/k,w=r.width/k,h=r.height/k;
+ var x=(r.left-vr.left+ox)/k,y=(r.top-vr.top+oy)/k,w=r.width/k,h=r.height/k;
+ if(x<0){w+=x;x=0}if(y<0){h+=y;y=0}w=Math.min(w,vw-x);h=Math.min(h,vh-y);if(w<20||h<10)return setTimeout(bul,200);
  var W=Math.min(mod==='tam'?1800:1600,Math.round(w)),Hh=Math.round(h*W/w);cv.width=W;cv.height=Hh;cx.drawImage(v,x,y,w,h,0,0,W,Hh);
  var bulunan=[];
  if(mod==='tek'){var s=coz(cv);if(s)bulunan.push(s)}
@@ -157,10 +186,10 @@ function kaydetKoli(p,s,q,nn){
  var nUy='';if(nn){if(!ilkN){ilkN=nn}else if(nn!==ilkN){nUy=' · ⚠ irsaliye no farklı ('+nn+')';yaz('farklı irsaliye no: '+nn,'#fd0')}}
  var bp=K.filter(function(k){return k.pl===PL}).length;
  if(bp>=MAXK){soyle('Palet dolu');durum('✕ PALET DOLU · '+MAXK+' koli · "Yeni palet"e bas','#ff5a5a');cerceve('hata',1500);tit([300,100,300]);return false}
- K.push({p:p,s:s,q:q||'',n:nn||'',pl:PL,t:Date.now()});kaydet();ozet();
+ var yk={p:p,s:s,q:q||'',n:nn||'',pl:PL,t:Date.now()};K.push(yk);kaydet();ozet();setTimeout(function(){pcGonder(yk)},0);
  var not='';var ayni=K.filter(function(k){return k.p===p&&k.q});if(q&&ayni.length>2){var say={};ayni.forEach(function(k){say[k.q]=(say[k.q]||0)+1});var std=Object.keys(say).sort(function(a,b){return say[b]-say[a]})[0];if(q!==std)not=' · ⚠ adet '+q+' (diğerleri '+std+')'}
  not+=nUy;durum('✓ BAŞARILI · '+p+' · seri '+s+(q?' · '+q+' adet':'')+not,not?'#ffd000':'#1fd17a');cerceve('ok',600);tit(120);flas(true);['kt','pk'].forEach(function(i){var e=$(i);e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')});if(mod==='tam')soyle(not?'Koli okutuldu, adet farklı':'Koli okutuldu');
- yaz(K.length+'. koli · '+p+' · '+s+(q?' · '+q:''));
+ 
  if(bp+1===MAXK-2)yaz('Palet dolmak üzere: 2 koli kaldı','#fd0');
  return true}
 function isle(L){var n=performance.now();if(n<bekle)return;
@@ -181,12 +210,12 @@ function isle(L){var n=performance.now();if(n<bekle)return;
  if(parca&&seri){kaydetKoli(parca,seri,'','');sifirYarim();bekle=n+1200;return}
  adimYaz();durum(parca?'Parça tamam → aynı etiketin serisi ('+(ESLE_SN/1000)+' sn)':'Seri tamam → aynı etiketin parçası ('+(ESLE_SN/1000)+' sn)','#ffd000')}
 // ---- dugmeler ----
-function modSec(m){mod=m;win.className=m;$('mTam').className=m==='tam'?'on':'';$('mTek').className=m==='tek'?'on':'';sifirYarim();durum('','#fff')}
+function modSec(m){mod=m;try{localStorage.setItem('okt_mod',m)}catch(e){}win.className=m;$('mTam').className=m==='tam'?'on':'';$('mTek').className=m==='tek'?'on':'';sifirYarim();durum('','#fff')}
 $('mTam').onclick=function(){modSec('tam')};$('mTek').onclick=function(){modSec('tek')};
 $('yp').onclick=function(){var bp=K.filter(function(k){return k.pl===PL}).length;if(!bp){durum('Bu palet zaten boş','#ffd000');return}PL++;kaydet();ozet();durum('Palet '+PL+' başladı','#1fd17a');yaz('— palet '+PL+' —')};
-$('gal').onclick=function(){var k=K.pop();kaydet();ozet();durum(k?'Geri alındı · '+k.p+' · seri '+k.s:'Geri alınacak koli yok','#ffd000')};
+$('gal').onclick=function(){var k=K.pop();kaydet();ozet();logYenile();durum(k?'Geri alındı · '+k.p+' · seri '+k.s:'Geri alınacak koli yok','#ffd000')};
 $('sif').onclick=function(){if(confirm('Okutulan tüm koliler silinsin mi?')){K=[];PL=1;ilkN='';kaydet();ozet();sifirYarim();durum('Sıfırlandı','#ffd000');log.innerHTML=''}};
-modSec('tam');ozet();
+var _m='tek';try{_m=localStorage.getItem('okt_mod')||'tek'}catch(e){}modSec(_m);ozet();logYenile();pcDurum();kuyrukBosalt();
 function sesBtn(){$('mSes').textContent=sesAcik?'SES':'SES KAPALI';$('mSes').className='ib'+(sesAcik?' on':'')}sesBtn();
 $('mSes').onclick=function(){sesAcik=!sesAcik;try{localStorage.setItem('okt_ses',sesAcik?'1':'0')}catch(e){}sesBtn();if(sesAcik)soyle('Ses açık')};
 // bazi telefonlarda ses ilk dokunustan sonra calisir
