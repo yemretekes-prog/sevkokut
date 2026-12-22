@@ -22,10 +22,10 @@
 </style></head><body>
 <video id="v" playsinline muted autoplay></video>
 <div id="win"><div id="line"></div></div>
-<div id="top">Telefonu <b>yan çevir</b>. Sarı çerçeveyi sadece <b>(8) Part No</b> barkodunun üstüne tut.</div>
+<div id="top"><span id="adim">1 / 2 · Sarı çerçeveyi <b>(8) PART NO</b> barkoduna tut</span></div>
 <div id="btn"></div>
 <div id="log"></div>
-<div id="res"><div id="pn">—</div><div id="ham">okunan ham değer</div><div id="ist">Okuma bekleniyor…</div></div>
+<div id="res"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div id="pn">—</div><div id="ham">parça bekleniyor</div></div><div style="text-align:right"><div style="font-size:12px;color:#9ab">OKUTULAN KOLİ</div><div id="kt" style="font-size:34px;font-weight:bold">0</div></div></div><div id="ist"></div><div id="ozet" style="font-size:13px;color:#cde;margin-top:4px"></div><div style="margin-top:8px;display:flex;gap:8px"><button id="gal" style="background:#1b2633;color:#fff;border:1px solid #556;border-radius:4px;padding:8px 12px;font-size:14px">Son koliyi geri al</button><button id="sif" style="background:#1b2633;color:#fff;border:1px solid #556;border-radius:4px;padding:8px 12px;font-size:14px">Sıfırla</button></div></div>
 <canvas id="cv" style="display:none"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
@@ -49,19 +49,36 @@ function bul(){
  var k=Math.max(sw/vw,sh/vh),ox=(vw*k-sw)/2,oy=(vh*k-sh)/2,r=win.getBoundingClientRect();
  var x=(r.left+ox)/k,y=(r.top+oy)/k,w=r.width/k,h=r.height/k;
  var W=Math.min(1600,Math.round(w)),Hh=Math.round(h*W/w);cv.width=W;cv.height=Hh;
- cx.drawImage(v,x,y,w,h,0,0,W,Hh);deneme++;
+ cx.drawImage(v,x,y,w,h,0,0,W,Hh);
  var sonuc=null;
  if(zx){try{var src=new ZXing.HTMLCanvasElementLuminanceSource(cv),bb=new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src));sonuc=zx.decodeWithState(bb).getText()}catch(e){}
   if(!sonuc){try{var src2=new ZXing.HTMLCanvasElementLuminanceSource(cv),bb2=new ZXing.BinaryBitmap(new ZXing.GlobalHistogramBinarizer(src2));sonuc=zx.decodeWithState(bb2).getText()}catch(e){}}}
  var dev=function(){setTimeout(bul,90)};
  if(sonuc){goster(sonuc,'ZXing');return dev()}
  if(bd){bd.detect(cv).then(function(L){if(L&&L.length)goster(L[0].rawValue,'telefon');dev()}).catch(dev)}else dev()}
-function goster(s,motor){okuma++;if(!ilk)ilk=performance.now();var c=sinif(s);
- win.className='ok';setTimeout(function(){win.className=''},350);
- if(s!==sonDeger){sonDeger=s;if(navigator.vibrate)navigator.vibrate(60);yaz(c[0]+': '+c[1]+'  ('+motor+')')}
- pn.textContent=c[0]==='PARÇA'?c[1]:c[0]+' · '+c[1];pn.style.color=c[0]==='PARÇA'?'#1fd17a':'#ffd000';
- ham.textContent='ham: '+s+'  ·  motor: '+motor;
- ist.textContent='Başarılı okuma: '+okuma+'  ·  deneme: '+deneme+(c[0]!=='PARÇA'?'  ·  Bu parça barkodu değil, çerçeveyi (8) Part No üstüne kaydır':'')}
+var ad=1,parca='',bekle=0,sonOk='',sonOkT=0;
+var K=[];try{K=JSON.parse(localStorage.getItem('okt_koli')||'[]')}catch(e){}
+function kaydet(){try{localStorage.setItem('okt_koli',JSON.stringify(K))}catch(e){}}
+function ozet(){document.getElementById('kt').textContent=K.length;var m={};K.forEach(function(k){m[k.p]=(m[k.p]||0)+1});
+ document.getElementById('ozet').textContent=Object.keys(m).map(function(p){return p+': '+m[p]+' koli'}).join('  ·  ')}
+function adimYaz(){var t=document.getElementById('adim');t.innerHTML=ad===1?'1 / 2 · Sarı çerçeveyi <b>(8) PART NO</b> barkoduna tut':'2 / 2 · Şimdi aynı kolinin <b>(15) SERIAL NO</b> barkodunu okut'}
+function durum(t,renk){ist.innerHTML='<span style="color:'+renk+';font-size:18px;font-weight:bold">'+t+'</span>'}
+function goster(s,motor){if(performance.now()<bekle)return;var c=sinif(s),n=performance.now();
+ // ayni barkod cercevede durdukca tekrar islenmez; cerceveden cikip tekrar gelmeli
+ if(s===sonOk&&n-sonOkT<1500){sonOkT=n;return}sonOk=s;sonOkT=n;
+ if(ad===1){if(c[0]!=='PARÇA'){durum('Bu '+c[0]+' barkodu · önce PART NO okut','#ffd000');return}
+  parca=c[1];ad=2;adimYaz();pn.textContent=parca;pn.style.color='#fff';ham.textContent='parça okundu · seri bekleniyor';durum('Parça tamam → seri numarasını okut','#ffd000');
+  win.className='ok';setTimeout(function(){win.className=''},350);if(navigator.vibrate)navigator.vibrate(50);return}
+ if(c[0]==='PARÇA'){if(c[1]!==parca){parca=c[1];pn.textContent=parca;durum('Parça değişti → seri numarasını okut','#ffd000')}return}
+ if(c[0]!=='SERİ'){durum('Bu '+c[0]+' barkodu · SERIAL NO okut','#ffd000');return}
+ var sr=c[1];var var_=K.filter(function(k){return k.s===sr})[0];
+ if(var_){durum('✕ BU KOLİ ZATEN OKUTULDU · seri '+sr,'#ff5a5a');if(navigator.vibrate)navigator.vibrate([200,100,200]);bekle=n+1500;ad=1;adimYaz();return}
+ K.push({p:parca,s:sr,t:Date.now()});kaydet();ozet();
+ durum('✓ BAŞARILI · '+parca+' · seri '+sr,'#1fd17a');win.className='ok';setTimeout(function(){win.className=''},600);if(navigator.vibrate)navigator.vibrate(120);
+ yaz(K.length+'. koli · '+parca+' · '+sr);ad=1;parca='';adimYaz();ham.textContent='sıradaki kolinin parçasını okut';bekle=n+1200}
+document.getElementById('gal').onclick=function(){var k=K.pop();kaydet();ozet();durum(k?'Geri alındı · seri '+k.s:'Geri alınacak koli yok','#ffd000')};
+document.getElementById('sif').onclick=function(){if(confirm('Okutulan tüm koliler silinsin mi?')){K=[];kaydet();ozet();ad=1;adimYaz();durum('Sıfırlandı','#ffd000')}};
+ozet();
 navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}}).then(function(st){
  v.srcObject=st;v.play();track=st.getVideoTracks()[0];var cp=track.getCapabilities?track.getCapabilities():{},bt=document.getElementById('btn');
  if(cp.focusMode&&cp.focusMode.indexOf('continuous')>=0)track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){});
