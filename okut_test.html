@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Koli Etiketi Okuma Testi</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:#fff;font-family:Arial,sans-serif;overflow:hidden}
+#v{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+#mask{position:fixed;inset:0;pointer-events:none}
+#win{position:fixed;left:6%;width:88%;top:41%;height:18%;border:3px solid #ffd000;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.55)}
+#win.ok{border-color:#1fd17a}
+#line{position:absolute;left:4px;right:4px;top:50%;height:2px;background:#e33}
+#top{position:fixed;left:0;right:0;top:0;padding:10px 12px;background:rgba(0,0,0,.6);font-size:14px}
+#top b{color:#ffd000}
+#res{position:fixed;left:0;right:0;bottom:0;padding:12px;background:rgba(8,12,18,.92);border-top:2px solid #333;min-height:120px}
+#pn{font-size:34px;font-weight:bold;letter-spacing:1px}
+#ham{font-size:13px;color:#9ab;margin-top:4px;word-break:break-all}
+#ist{font-size:13px;color:#9ab;margin-top:6px}
+#btn{position:fixed;right:10px;top:46px;display:flex;gap:6px}
+#btn button{background:#1b2633;color:#fff;border:1px solid #3d6aa8;border-radius:4px;padding:8px 12px;font-size:14px}
+#btn button.on{background:#185FA5}
+#log{position:fixed;left:8px;top:46px;font-size:12px;color:#cde;max-width:55%;text-shadow:0 0 3px #000}
+</style></head><body>
+<video id="v" playsinline muted autoplay></video>
+<div id="win"><div id="line"></div></div>
+<div id="top">Telefonu <b>yan çevir</b>. Sarı çerçeveyi sadece <b>(8) Part No</b> barkodunun üstüne tut.</div>
+<div id="btn"></div>
+<div id="log"></div>
+<div id="res"><div id="pn">—</div><div id="ham">okunan ham değer</div><div id="ist">Okuma bekleniyor…</div></div>
+<canvas id="cv" style="display:none"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+(function(){
+var v=document.getElementById('v'),cv=document.getElementById('cv'),cx=cv.getContext('2d',{willReadFrequently:true});
+var win=document.getElementById('win'),pn=document.getElementById('pn'),ham=document.getElementById('ham'),ist=document.getElementById('ist'),log=document.getElementById('log');
+var okuma=0,deneme=0,ilk=0,sonDeger='',track=null;
+function sinif(s){var u=s.trim().toUpperCase();
+ if(/^P./.test(u))return['PARÇA',u.slice(1)];if(/^Q\d+$/.test(u))return['ADET',u.slice(1)];
+ if(/^(1S|3S|4S|5S|S)\d+$/.test(u))return['SERİ',u.replace(/^(1S|3S|4S|5S|S)/,'')];if(/^V\d+$/.test(u))return['TEDARİKÇİ',u.slice(1)];
+ if(/^N\d+$/.test(u))return['İRSALİYE',u.slice(1)];if(/^H/.test(u))return['ŞARJ',u.slice(1)];
+ if(/^\d{4}-\d{4}-\d{2}$/.test(u))return['PARÇA',u];return['?',u]}
+function yaz(t){var d=document.createElement('div');d.textContent=t;log.prepend(d);while(log.children.length>5)log.lastChild.remove()}
+// ZXing okuyucu: yalniz cizgili barkodlar (Code 39 / Code 128), TRY_HARDER
+var zx=null;try{var H=new Map();H.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.CODE_39,ZXing.BarcodeFormat.CODE_128]);H.set(ZXing.DecodeHintType.TRY_HARDER,true);zx=new ZXing.MultiFormatReader();zx.setHints(H)}catch(e){yaz('ZXing yüklenemedi: '+e.message)}
+var bd=null;if('BarcodeDetector' in window){try{bd=new BarcodeDetector({formats:['code_39','code_128']})}catch(e){}}
+function bul(){
+ if(!v.videoWidth){return setTimeout(bul,200)}
+ var vw=v.videoWidth,vh=v.videoHeight,sw=innerWidth,sh=innerHeight;
+ // ekrandaki cercevenin videodaki karsiligi (object-fit:cover)
+ var k=Math.max(sw/vw,sh/vh),ox=(vw*k-sw)/2,oy=(vh*k-sh)/2,r=win.getBoundingClientRect();
+ var x=(r.left+ox)/k,y=(r.top+oy)/k,w=r.width/k,h=r.height/k;
+ var W=Math.min(1600,Math.round(w)),Hh=Math.round(h*W/w);cv.width=W;cv.height=Hh;
+ cx.drawImage(v,x,y,w,h,0,0,W,Hh);deneme++;
+ var sonuc=null;
+ if(zx){try{var src=new ZXing.HTMLCanvasElementLuminanceSource(cv),bb=new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src));sonuc=zx.decodeWithState(bb).getText()}catch(e){}
+  if(!sonuc){try{var src2=new ZXing.HTMLCanvasElementLuminanceSource(cv),bb2=new ZXing.BinaryBitmap(new ZXing.GlobalHistogramBinarizer(src2));sonuc=zx.decodeWithState(bb2).getText()}catch(e){}}}
+ var dev=function(){setTimeout(bul,90)};
+ if(sonuc){goster(sonuc,'ZXing');return dev()}
+ if(bd){bd.detect(cv).then(function(L){if(L&&L.length)goster(L[0].rawValue,'telefon');dev()}).catch(dev)}else dev()}
+function goster(s,motor){okuma++;if(!ilk)ilk=performance.now();var c=sinif(s);
+ win.className='ok';setTimeout(function(){win.className=''},350);
+ if(s!==sonDeger){sonDeger=s;if(navigator.vibrate)navigator.vibrate(60);yaz(c[0]+': '+c[1]+'  ('+motor+')')}
+ pn.textContent=c[0]==='PARÇA'?c[1]:c[0]+' · '+c[1];pn.style.color=c[0]==='PARÇA'?'#1fd17a':'#ffd000';
+ ham.textContent='ham: '+s+'  ·  motor: '+motor;
+ ist.textContent='Başarılı okuma: '+okuma+'  ·  deneme: '+deneme+(c[0]!=='PARÇA'?'  ·  Bu parça barkodu değil, çerçeveyi (8) Part No üstüne kaydır':'')}
+navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}}).then(function(st){
+ v.srcObject=st;v.play();track=st.getVideoTracks()[0];var cp=track.getCapabilities?track.getCapabilities():{},bt=document.getElementById('btn');
+ if(cp.focusMode&&cp.focusMode.indexOf('continuous')>=0)track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){});
+ if(cp.zoom){[1,1.5,2,3].filter(function(z){return z>=cp.zoom.min&&z<=cp.zoom.max}).forEach(function(z,i){var b=document.createElement('button');b.textContent=z+'x';if(!i)b.className='on';b.onclick=function(){track.applyConstraints({advanced:[{zoom:z}]}).catch(function(){});[].forEach.call(bt.children,function(c){if(c.dataset.z)c.className=''});b.className='on'};b.dataset.z=z;bt.appendChild(b)})}
+ if(cp.torch){var t=document.createElement('button'),a=false;t.textContent='IŞIK';t.onclick=function(){a=!a;track.applyConstraints({advanced:[{torch:a}]}).catch(function(){});t.className=a?'on':''};bt.appendChild(t)}
+ bul()}).catch(function(e){ist.textContent='Kamera açılamadı: '+e.message+' — sayfayı https adresinden (GitHub) açın ve kamera izni verin.'});
+})();
+</script></body></html>
