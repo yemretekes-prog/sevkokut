@@ -56,8 +56,13 @@
 /* dikey: kamera ustte, panel altta */
 @media (orientation:portrait){
  #bar .lg span{display:none}.seg button{padding:8px 9px;font-size:12.5px}
- #cam{bottom:46%}#pan{left:0;right:0;bottom:0;height:46%}
- #win.tam{left:4%;width:92%;top:16%;height:34%}#win.tek{left:5%;width:90%;top:26%;height:12%}
+ #cam{bottom:38%}#pan{left:0;right:0;bottom:0;height:38%;padding:6px 10px;gap:5px}
+ .cur{padding:5px 8px}#pn{font-size:18px}.chips{margin-top:4px}.chip{font-size:11px;padding:3px 0}
+ #ist{font-size:13px;min-height:16px}#pcs{font-size:12px!important}#pcd{font-size:10.5px!important}
+ .tile{padding:3px 7px}.tile small{font-size:9px}.tile b{font-size:17px}#pkg{font-size:11px}
+ #ozet{font-size:11px}#log{font-size:11px}#alt button{padding:6px 4px;font-size:12px}
+ #win.tam{left:16%;width:68%;top:11%;height:49%}#win.tek{left:24%;width:52%;top:11%;height:49%}
+ #win.tek #scan,#win.tam #scan{display:none}
  #camb{right:10px;top:84px}}
 #fl{position:fixed;z-index:3;pointer-events:none;display:flex;align-items:center;justify-content:center;opacity:0}
 #fl.go{animation:fl .7s ease-out}
@@ -111,7 +116,7 @@ function tabloSor(iz,cb){var ad='sc'+iz+Date.now(),sc=document.createElement('sc
 function pcYaz(k,t,r){k.pc=t;k.pcr=r;kaydet();var e=$('pcs');if(e&&K[K.length-1]===k){e.innerHTML='<span style="color:'+r+'">BİLGİSAYAR: '+t+'</span>'}logYenile()}
 function cevapBekle(k){var t0=Date.now();(function d(){tabloSor(k.iz,function(v){
  if(v){var a=v.split('|'),du=a[3],no=(a[9]||'').split('/')[0],m=a.slice(10).join('|');
-  if(du==='0'){HEDEF=+no||HEDEF;planArttir(no,k.p);ozet();pcYaz(k,'✓ PALET '+no+(/DOLDU/.test(m)?' · PALET DOLDU':''),'#5DCAA5');soyle('Palet '+no+(/DOLDU/.test(m)?', palet doldu':''))}
+  if(du==='0'){HEDEF=+no||HEDEF;planArttir(no,k.p);ozet();pcYaz(k,'✓ PALET '+no+(/DOLDU/.test(m)?' · PALET DOLDU':''),'#5DCAA5');if(/DOLDU/.test(m))soyle('Palet '+no+' doldu')}
   else{pcYaz(k,'✕ '+m.slice(0,140),'#ff5a5a');flas(false);tit([300,100,300]);soyle(du==='1'?'Bu koli zaten okutuldu':'Bilgisayar kabul etmedi')}
   return}
  if(Date.now()-t0<20000)setTimeout(d,800);else pcYaz(k,'cevap gelmedi · Sevkiyat Programı açık mı?','#ffd000')})})()}
@@ -134,7 +139,7 @@ function planHedef(kod){if(!PLAN)return null;for(var a=0;a<PLAN.p.length;a++){va
 function planSay(pl){var t=0,o=0;pl.i.forEach(function(x){t+=x[1];o+=x[2]});return[o,t]}
 function planArttir(no,kod){if(!PLAN)return;PLAN.p.forEach(function(pl){if(pl.n==no)pl.i.forEach(function(x){if(x[0]===kod)x[2]++})});PLAN.k=(PLAN.k||0)+1;try{localStorage.setItem('okt_plan',JSON.stringify(PLAN))}catch(e){}}
 setInterval(planCek,10000);
-addEventListener('online',kuyrukBosalt);setInterval(kuyrukBosalt,10000);
+addEventListener('resize',function(){try{adimYaz()}catch(e){}});addEventListener('online',kuyrukBosalt);setInterval(kuyrukBosalt,10000);
 function logYenile(){log.innerHTML='';K.slice(-30).reverse().forEach(function(k,i){var d=document.createElement('div');d.innerHTML=(K.length-i)+'. <b style="color:#fff">'+k.p+'</b> · '+k.s+(k.pc?' · <span style="color:'+(k.pcr||'#9fb0c6')+'">'+k.pc+'</span>':'');log.appendChild(d)})}
 // ---- barkod siniflama (Odette / Yazaki etiketi). On harf varsa ondan, yoksa bicimden ----
 function sinif(s){var u=s.trim().toUpperCase();
@@ -158,16 +163,19 @@ function bul(){
  var x=(r.left-vr.left+ox)/k,y=(r.top-vr.top+oy)/k,w=r.width/k,h=r.height/k;
  if(x<0){w+=x;x=0}if(y<0){h+=y;y=0}w=Math.min(w,vw-x);h=Math.min(h,vh-y);if(w<20||h<10)return setTimeout(bul,200);
  var W=Math.min(mod==='tam'?1800:1600,Math.round(w)),Hh=Math.round(h*W/w);cv.width=W;cv.height=Hh;cx.drawImage(v,x,y,w,h,0,0,W,Hh);
+ // dikey ekran (telefon donmuyor): telefon yan tutulur, barkod ekranda dikey gorunur -> goruntu 90 derece cevrilip okunur
+ if(innerHeight>innerWidth){var rc=bul.rc||(bul.rc=document.createElement('canvas'));rc.width=Hh;rc.height=W;var rx=rc.getContext('2d');rx.setTransform(0,-1,1,0,0,W);rx.drawImage(cv,0,0);rx.setTransform(1,0,0,1,0,0);cv.width=Hh;cv.height=W;cx.drawImage(rc,0,0);var t_=W;W=Hh;Hh=t_}
  var bulunan=[];
  if(mod==='tek'){var s=coz(cv);if(s)bulunan.push(s)}
- else{ // tum etiket: karenin her 3 pikselde bir satirini ayri tara; her satirdaki barkod ayri okunur (ayni karedeki tum barkodlar = ayni etiket)
+ if(true){ // tum etiket: karenin her 3 pikselde bir satirini ayri tara; her satirdaki barkod ayri okunur (ayni karedeki tum barkodlar = ayni etiket)
   try{var bin=new ZXing.GlobalHistogramBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)),row=null,say={};
    for(var yy=2;yy<Hh-2;yy+=3){try{row=bin.getBlackRow(yy,row)}catch(e){continue}for(var ri=0;ri<RD.length;ri++){var t=null;try{t=RD[ri].decodeRow(yy,row,RH).getText()}catch(e){}
      if(!t){try{row.reverse();t=RD[ri].decodeRow(yy,row,RH).getText()}catch(e){}row.reverse()}
      if(t){say[t]=(say[t]||0)+1;break}}}
    // en az 2 satirda ayni okunan deger kabul (tek satir hatalarini ele)
    Object.keys(say).forEach(function(t){if(say[t]>=2)bulunan.push(t)})}catch(e){}}
- if(bulunan.length)isle(bulunan);
+ if(bulunan.length){if(mod==='tek'){var ps=bulunan.filter(function(v){var c=sinif(v)[0];return c==='PARÇA'||c==='SERİ'});var sk=K[K.length-1];if(sk&&Date.now()-sk.t<8000&&ps.some(function(v){var c=sinif(v);return c[0]==='SERİ'&&c[1]===sk.s})){ps=[];bulunan=[]}
+ if(ps.length){ps.sort(function(a,b){return sinif(a)[0]==='PARÇA'?-1:1});ps.forEach(function(v){isle([v])})}else if(bulunan.length)isle([bulunan[0]])}else isle(bulunan)}
  setTimeout(bul,mod==='tek'?80:40)}
 // ---- durum ----
 var K=[],PL=1,ilkN='';try{var o=JSON.parse(localStorage.getItem('okt2')||'{}');K=o.K||[];PL=o.PL||1;ilkN=o.N||''}catch(e){}
@@ -176,6 +184,7 @@ var parca='',seri='',adet='',ilkT=0,bekle=0,sonKey='',sonKeyT=0;
 function durum(t,r){$('ist').innerHTML='<span style="color:'+r+'">'+t+'</span>'}
 function flas(ok){var f=$('fl');f.className=ok?'ok':'no';$('fli').textContent=ok?'✓':'✕';void f.offsetWidth;f.classList.add('go')}
 function cerceve(c,ms){if(c==='hata'&&ms&&ms>=1200)flas(false);win.classList.remove('ok','hata');win.classList.add(c);setTimeout(function(){win.classList.remove(c)},ms||400)}
+function refOrta(k){var a=String(k||'').split('-');return a.length>=2?a[1]:String(k||'').slice(-4)}
 function tit(p){if(navigator.vibrate)navigator.vibrate(p)}
 // ---- sesli bildirim: Turkce kadin sesi (telefonda yuklu ise) ----
 var sesAcik=true,ses=null;try{sesAcik=localStorage.getItem('okt_ses')!=='0'}catch(e){}
@@ -193,14 +202,15 @@ function ozet(){
  $('pk').style.color=bp.length>=MAXK?'#ff5a5a':bp.length>=MAXK-4?'#ffd000':'#fff';$('pkb').style.width=Math.min(100,bp.length/MAXK*100)+'%';$('pkb').style.background=bp.length>=MAXK?'#E24B4A':bp.length>=MAXK-4?'#EF9F27':'#1D9E75';
  var m={};bp.forEach(function(k){m[k.p]=(m[k.p]||0)+1});$('ozet').textContent='Palet '+PL+': '+(Object.keys(m).map(function(p){return p+' × '+m[p]}).join('  ·  ')||'boş')}
 function adimYaz(){var t=$('adim');
- if(mod==='tam'){t.innerHTML='Telefonu <b>yan çevir</b>, kolinin <b>etiketinin tamamını</b> sarı çerçeveye sığdır. Parça ve seri aynı anda okunur.'}
- else if(!parca&&!seri)t.innerHTML='Tek tek: önce <b>PART NO</b> ya da <b>SERIAL NO</b> (sıra fark etmez), ikisi de <b>aynı etiketten</b>';
+ var dk=innerHeight>innerWidth;if(mod==='tam'){t.innerHTML=dk?'Telefonu <b>yan tut</b> (ekran dönmez), <b>etiketin tamamı</b> sarı çerçevede olsun':'Kolinin <b>etiketinin tamamını</b> sarı çerçeveye sığdır. Parça ve seri aynı anda okunur.'}
+ else if(!parca&&!seri)t.innerHTML=(dk?'Telefonu <b>yan tut</b>, barkod sarı şeride <b>boylamasına</b> girsin · ':'')+'<b>PART NO</b> ya da <b>SERIAL NO</b> (sıra fark etmez)';
  else if(parca)t.innerHTML='✓ Parça '+parca+' · şimdi <b>aynı etiketin SERIAL NO</b> barkodu';
  else t.innerHTML='✓ Seri '+seri+' · şimdi <b>aynı etiketin PART NO</b> barkodu';
  $('pn').textContent=parca||(seri?'seri '+seri:'—');$('cP').className='chip'+(parca?' ok':'');$('cS').className='chip'+(seri?' ok':'');$('cP').textContent=parca?'✓ PARÇA':'PARÇA';$('cS').textContent=seri?'✓ SERİ':'SERİ';$('ham').textContent=mod==='tek'?((parca?'✓ parça':'… parça')+'   '+(seri?'✓ seri':'… seri')):''}
 function sifirYarim(){parca='';seri='';adet='';ilkT=0;adimYaz()}
 // ---- koli kaydi + hata kontrolleri ----
 function kaydetKoli(p,s,q,nn){
+ var sk=K[K.length-1];if(sk&&sk.s===s&&Date.now()-sk.t<8000)return false;
  if(K.some(function(k){return k.s===s})){var e=K.filter(function(k){return k.s===s})[0];durum('✕ BU KOLİ ZATEN OKUTULDU · seri '+s+' (palet '+e.pl+')','#ff5a5a');soyle('Bu koli zaten okutuldu');cerceve('hata',1200);tit([200,100,200]);yaz('tekrar: '+s,'#f88');return false}
  var nUy='';if(nn){if(!ilkN){ilkN=nn}else if(nn!==ilkN){nUy=' · ⚠ irsaliye no farklı ('+nn+')';yaz('farklı irsaliye no: '+nn,'#fd0')}}
  if(PLAN){var pp=planParca(p);if(!pp){soyle('Bu sevkiyatta yok');durum('✕ BU SEVKİYATTA YOK · '+p+' palet detayında değil','#ff5a5a');cerceve('hata',1500);tit([300,100,300]);return false}
@@ -210,7 +220,7 @@ function kaydetKoli(p,s,q,nn){
  if(!PLAN&&bp>=MAXK){soyle('Palet dolu');durum('✕ PALET DOLU · '+MAXK+' koli · "Yeni palet"e bas','#ff5a5a');cerceve('hata',1500);tit([300,100,300]);return false}
  var yk={p:p,s:s,q:q||'',n:nn||'',pl:PL,t:Date.now()};K.push(yk);kaydet();ozet();setTimeout(function(){pcGonder(yk)},0);
  var not='';var ayni=K.filter(function(k){return k.p===p&&k.q});if(q&&ayni.length>2){var say={};ayni.forEach(function(k){say[k.q]=(say[k.q]||0)+1});var std=Object.keys(say).sort(function(a,b){return say[b]-say[a]})[0];if(q!==std)not=' · ⚠ adet '+q+' (diğerleri '+std+')'}
- not+=nUy;durum('✓ BAŞARILI · '+p+' · seri '+s+(q?' · '+q+' adet':'')+not,not?'#ffd000':'#1fd17a');cerceve('ok',600);tit(120);flas(true);['kt','pk'].forEach(function(i){var e=$(i);e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')});if(mod==='tam')soyle(not?'Koli okutuldu, adet farklı':'Koli okutuldu');
+ not+=nUy;durum('✓ BAŞARILI · '+p+' · seri '+s+(q?' · '+q+' adet':'')+not,not?'#ffd000':'#1fd17a');cerceve('ok',600);tit(120);flas(true);['kt','pk'].forEach(function(i){var e=$(i);e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')});if(mod==='tam')soyle(refOrta(p)+' okutuldu'+(not?', adet farklı':''));
  
  if(bp+1===MAXK-2)yaz('Palet dolmak üzere: 2 koli kaldı','#fd0');
  return true}
@@ -225,7 +235,7 @@ function isle(L){var n=performance.now();if(n<bekle)return;
  // tek tek mod
  var s=L[0],x=c[0],key2=s;if(key2===sonKey&&n-sonKeyT<1500){sonKeyT=n;return}sonKey=key2;sonKeyT=n;
  if(ilkT&&n-ilkT>ESLE_SN){yaz('süre doldu, yarım koli silindi','#fd0');durum('⚠ '+(ESLE_SN/1000)+' sn geçti · yarım okuma silindi, aynı etiketten baştan okut','#ffd000');sifirYarim()}
- if(x[0]==='PARÇA'){if(parca&&parca!==x[1]){durum('⚠ Farklı parça okundu · önceki yarım okuma silindi','#ffd000');seri=''}parca=x[1];if(!ilkT)ilkT=n;cerceve('ok');tit(50);soyle('Parça no okutuldu')}
+ if(x[0]==='PARÇA'){if(parca&&parca!==x[1]){durum('⚠ Farklı parça okundu · önceki yarım okuma silindi','#ffd000');seri=''}parca=x[1];if(!ilkT)ilkT=n;cerceve('ok');tit(50);soyle(refOrta(parca)+' okutuldu')}
  else if(x[0]==='SERİ'){if(K.some(function(k){return k.s===x[1]})){kaydetKoli('',x[1]);sifirYarim();bekle=n+1200;return}
   if(seri&&seri!==x[1]){durum('⚠ Farklı seri okundu · önceki yarım okuma silindi','#ffd000');parca=''}seri=x[1];if(!ilkT)ilkT=n;cerceve('ok');tit(50);soyle('Seri no okutuldu')}
  else{durum('Okunan: '+s+' ('+x[0]+') · PART NO ya da SERIAL NO okut','#ffd000');return}
